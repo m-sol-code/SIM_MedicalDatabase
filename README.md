@@ -1,4 +1,116 @@
+# Medical Imaging Database
+
+Desktop application for storing, searching, and viewing medical imaging studies
+(X-ray, CT, ultrasound, MRI). You can add and edit patients and studies, import
+single DICOM files or full series, and view them in the app (slice scrolling,
+zoom, brightness and contrast). Compressed DICOM images are supported
+(JPEG Lossless, JPEG-LS).
+
+DICOM files stay on disk; the database stores only metadata and paths.
+Image lists can also be exported to XML.
+
+Stack: **C++ + Qt 6 (GUI) + PostgreSQL (via ODBC) + DCMTK (DICOM)**.
+
+## Quick start
+
+The project is already built. Just run:
+
+```
+start_baza.bat
+```
+
+The script starts the PostgreSQL server (port 5433) and launches the app from
+`release\`. A login window appears (defaults: host `127.0.0.1`, port `5433`,
+database `medbaza`, user `postgres`). On first launch the app creates the
+tables — the database starts empty; you add the data yourself.
+
+Executable: `release\BazaBadanObrazowych.exe` (with icon).
+The `release\` folder is produced by the build (not in the repository) —
+if it is missing, build the project first (see “Build from scratch”).
+
+> You need the **psqlODBC** driver (PostgreSQL Unicode x64) installed on the
+> system — without it the connection will fail.
+
+## Project files
+- `main.cpp` — full application (database, login window, main window, DICOM viewer)
+- `CMakeLists.txt` — build configuration
+- `app.ico` / `app.rc` — `.exe` icon
+- `assets/app.png` — source icon artwork
+- `data/` — sample DICOM data for tests (`CT-00000`, `MRI-00000`)
+- `start_baza.bat` — starts the database server + application
+- `release/` — packaged build (exe + DLLs); generated at build time
+
+## Database
+- server: PostgreSQL 16 (port **5433**), database `medbaza`, user `postgres`
+- connection via ODBC (*PostgreSQL Unicode(x64)* driver)
+- tables:
+  - `patients` — patients
+  - `studies` — studies (linked to a patient)
+  - `series` — series within a study (modality, description)
+  - `images` — images (`series_id`, `source_id`, `file_path` relative to source)
+  - `sources` — file directories (added automatically on import)
+- DICOM files remain on disk; the database stores a path relative to the source
+  directory: full path = `sources.sciezka + images.file_path`
+
+Tables are created automatically at startup. When importing from a new folder,
+the source is added to `sources` automatically.
+
+## How to use
+1. Patient list on the left — click a patient to see their studies.
+2. “Search by last name” filters the patient list.
+3. Top buttons: **Add patient**, **Add study** (for the selected patient),
+   **Import DICOM** (single file), **Import series** (whole folder of slices,
+   e.g. `data/MRI-00000`), and **Export XML** (image list: path, size, date).
+4. **Right-click** a patient or study — **Edit / Delete**. Deleting a patient
+   also removes their studies and images; deleting a study removes its images.
+5. Double-click a study to load all its slices into the viewer.
+6. In the DICOM viewer:
+   - **mouse wheel** or **vertical slider on the right** — scroll slices,
+   - **Ctrl + wheel** — zoom,
+   - **W / L** sliders (Window / Level) — brightness and contrast
+     (e.g. soft tissue L 40 / W 400, lungs L -500 / W 1500).
+
+> A DICOM series is a folder of `.dcm` files (one per slice).
+> Import the whole folder with **Import series**, then scroll with the mouse wheel.
+
+## Environment (local install paths)
+- Qt 6.8.1 (MinGW): `C:\Qt\6.8.1\mingw_64`
+- MinGW 13.1.0 compiler: `C:\Qt\Tools\mingw1310_64`
+- DCMTK 3.6.8 (static build, JPEG modules): `C:\dcmtk`
+- PostgreSQL 16 (binaries): `C:\pg\pgsql`, data directory: `C:\pgdata`
+- ODBC driver: psqlODBC (PostgreSQL Unicode x64) installed system-wide
+
+## Build from scratch
+```powershell
+$env:Path = "C:\Qt\Tools\mingw1310_64\bin;C:\Users\nikki\AppData\Roaming\Python\Python314\Scripts;" + $env:Path
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ `
+  -DCMAKE_PREFIX_PATH="C:\Qt\6.8.1\mingw_64" -DDCMTK_DIR="C:\dcmtk\cmake"
+cmake --build build
+```
+> Note: building in a path with spaces (`maga II sem`) breaks `windres`
+> (icon). The packaged build was made in `C:\sim` and copied to `release\`.
+> Compiling the `.exe` alone (without icon) works fine with spaces in the path.
+
+After building, collect libraries next to the exe (`windeployqt` also includes
+`sqldrivers\qsqlodbc.dll`):
+```powershell
+C:\Qt\6.8.1\mingw_64\bin\windeployqt.exe --release release\BazaBadanObrazowych.exe
+```
+The psqlODBC driver is installed separately (MSI from postgresql.org) and
+requires administrator rights.
+
+## Start the database server manually
+```powershell
+C:\pg\pgsql\bin\pg_ctl.exe -D C:\pgdata -o "-p 5433" start
+C:\pg\pgsql\bin\psql.exe -h 127.0.0.1 -p 5433 -U postgres -d medbaza
+```
+
+---
+
 # Baza medycznych badań obrazowych
+
+*(wersja polska)*
 
 Aplikacja desktopowa do przechowywania, wyszukiwania i przeglądania
 medycznych badań obrazowych (RTG, CT, USG, MRI). Pozwala dodawać i edytować
